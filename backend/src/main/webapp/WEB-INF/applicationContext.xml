@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xmlns:context="http://www.springframework.org/schema/context"
+       xmlns:tx="http://www.springframework.org/schema/tx"
+       xmlns:mvc="http://www.springframework.org/schema/mvc"
+       xmlns:aop="http://www.springframework.org/schema/aop"
+       xsi:schemaLocation="
+          http://www.springframework.org/schema/beans
+          https://www.springframework.org/schema/beans/spring-beans.xsd
+          http://www.springframework.org/schema/context
+          https://www.springframework.org/schema/context/spring-context.xsd
+          http://www.springframework.org/schema/tx
+          https://www.springframework.org/schema/tx/spring-tx.xsd
+          http://www.springframework.org/schema/mvc
+          https://www.springframework.org/schema/mvc/spring-mvc.xsd
+          http://www.springframework.org/schema/aop
+          https://www.springframework.org/schema/aop/spring-aop.xsd">
+
+    <!-- ========== Component Scan ========== -->
+    <!-- Scanner tous les packages : Controllers, Services, DAO -->
+    <context:component-scan base-package="fr.ubo.djf"/>
+
+    <!-- ========== Properties (BDD) ========== -->
+    <context:property-placeholder location="classpath:application.properties"/>
+
+    <!-- ========== DataSource Hikari ========== -->
+    <bean id="dataSource" class="com.zaxxer.hikari.HikariDataSource" destroy-method="close">
+        <property name="driverClassName" value="${db.driver}"/>
+        <property name="jdbcUrl" value="${db.url}"/>
+        <property name="username" value="${db.username}"/>
+        <property name="password" value="${db.password}"/>
+
+        <property name="maximumPoolSize" value="${db.pool.maximumPoolSize}"/>
+        <property name="minimumIdle" value="${db.pool.minimumIdle}"/>
+        <property name="connectionTimeout" value="${db.pool.connectionTimeout}"/>
+        <property name="idleTimeout" value="${db.pool.idleTimeout}"/>
+        <property name="maxLifetime" value="${db.pool.maxLifetime}"/>
+    </bean>
+
+    <!-- ========== JdbcTemplate ========== -->
+    <bean id="jdbcTemplate" class="org.springframework.jdbc.core.JdbcTemplate">
+        <property name="dataSource" ref="dataSource"/>
+    </bean>
+
+    <!-- ========== Transaction Manager ========== -->
+    <bean id="transactionManager"
+          class="org.springframework.jdbc.datasource.DataSourceTransactionManager">
+        <property name="dataSource" ref="dataSource"/>
+    </bean>
+
+    <!-- Activer les annotations @Transactional -->
+    <tx:annotation-driven transaction-manager="transactionManager"/>
+
+    <!-- ========== SPRING MVC - CRITIQUE ! ========== -->
+    <!-- SANS CECI, les @RestController NE FONCTIONNENT PAS ! -->
+    <mvc:annotation-driven>
+        <mvc:message-converters>
+            <!-- JSON Converter (Jackson) -->
+            <bean class="org.springframework.http.converter.json.MappingJackson2HttpMessageConverter"/>
+
+            <!-- String Converter -->
+            <bean class="org.springframework.http.converter.StringHttpMessageConverter">
+                <property name="supportedMediaTypes">
+                    <list>
+                        <value>text/plain;charset=UTF-8</value>
+                    </list>
+                </property>
+            </bean>
+        </mvc:message-converters>
+    </mvc:annotation-driven>
+
+    <!-- ========== CORS Configuration ========== -->
+    <!-- Permet au frontend d'appeler l'API -->
+    <mvc:cors>
+        <mvc:mapping path="/**"
+                     allowed-origins="*"
+                     allowed-methods="GET,POST,PUT,DELETE,OPTIONS"
+                     allowed-headers="*"
+                     max-age="3600"/>
+    </mvc:cors>
+
+<!--    &lt;!&ndash; ========== AOP Configuration (pour les intercepteurs) ========== &ndash;&gt;-->
+<!--    <aop:aspectj-autoproxy proxy-target-class="true"/>-->
+
+<!--    &lt;!&ndash; DefaultAdvisorAutoProxyCreator pour les intercepteurs AOP &ndash;&gt;-->
+<!--    <bean class="org.springframework.aop.framework.autoproxy.DefaultAdvisorAutoProxyCreator"/>-->
+
+<!--    &lt;!&ndash; Log Interceptor &ndash;&gt;-->
+<!--    <bean id="logInterceptorAdvice" class="fr.ubo.djf.interceptor.LogInterceptor"/>-->
+
+<!--    &lt;!&ndash; Advisor pour appliquer l'intercepteur &ndash;&gt;-->
+<!--    <bean id="logAdvisor" class="org.springframework.aop.support.RegexpMethodPointcutAdvisor">-->
+<!--        <property name="patterns">-->
+<!--            <list>-->
+<!--                <value>fr\.ubo\.djf\..*</value>-->
+<!--            </list>-->
+<!--        </property>-->
+<!--        <property name="advice" ref="logInterceptorAdvice"/>-->
+<!--    </bean>-->
+
+</beans>

@@ -1,0 +1,94 @@
+# Version 3.8 (vous pouvez la supprimer, elle est obsolète mais pas critique)
+version: '3.8'
+
+services:
+  # ========== MySQL Database ==========
+  mysql-db:
+    image: mysql:8.0
+    container_name: mysql-db
+    environment:
+      MYSQL_ROOT_PASSWORD: 1234
+      MYSQL_DATABASE: jdf
+      # Optimisations MySQL
+      MYSQL_CHARSET: utf8mb4
+      MYSQL_COLLATION: utf8mb4_unicode_ci
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      # AJOUT : Script d'initialisation SQL
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - DJF
+    # AJOUT : Healthcheck pour MySQL
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p1234"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  # ========== Backend Tomcat Spring ==========
+  tomcat-app:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: tomcat-app
+    # AJOUT : Variables d'environnement pour la connexion DB
+    environment:
+      - DB_HOST=mysql-db
+      - DB_PORT=3306
+      - DB_NAME=jdf
+      - DB_USER=root
+      - DB_PASSWORD=1234
+      - JAVA_OPTS=-Xms512m -Xmx1024m
+    depends_on:
+      mysql-db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    volumes:
+      - tomcat_logs:/app/logs
+    networks:
+      - DJF
+    restart: unless-stopped
+    # AJOUT : Healthcheck pour Tomcat
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # ========== Nginx Reverse Proxy ==========
+  nginx:
+    image: nginx:alpine
+    container_name: nginx-proxy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./frontend:/usr/share/nginx/html:ro
+      - nginx_logs:/var/log/nginx
+    depends_on:
+      - tomcat-app
+    networks:
+      - DJF
+    restart: unless-stopped
+
+# ========== Networks ==========
+networks:
+  DJF:
+    name: DJF
+    driver: bridge
+
+# ========== Volumes ==========
+volumes:
+  mysql_data:
+    name: tp-djf-mysql-data
+  tomcat_logs:
+    name: tp-djf-tomcat-logs
+  nginx_logs:
+    name: tp-djf-nginx-logs
